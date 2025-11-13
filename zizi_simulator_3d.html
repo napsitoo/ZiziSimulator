@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ZIZI SIMULATOR 3D - RÉALISTE</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #87CEEB; font-family: Arial, sans-serif; }
+    canvas { display: block; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+
+    /* MENU */
+    #mainMenu {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      background: rgba(0,0,0,0.8); color: white; z-index: 300; text-align: center;
+    }
+    #mainMenu h1 { font-size: 4.5em; margin: 0 0 30px; text-shadow: 0 0 30px gold; }
+    .btn { margin: 15px; padding: 18px 50px; font-size: 1.8em; background: #ff3366; color: white; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; }
+    .btn:hover { background: #ff0066; transform: scale(1.05); }
+
+    /* PANNEAU TOUCHES */
+    #controlsPanel {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      display: none; flex-direction: column; justify-content: center; align-items: center;
+      background: rgba(0,0,0,0.9); color: white; z-index: 250;
+    }
+    #controlsPanel h2 { font-size: 2.5em; margin: 0 0 25px; text-shadow: 0 0 15px #0ff; }
+    .keyRow { display: flex; justify-content: center; align-items: center; margin: 10px 0; font-size: 1.3em; }
+    .key { background: #222; color: #0ff; padding: 8px 16px; border-radius: 8px; font-weight: bold; min-width: 50px; text-align: center; }
+    .action { color: #ffdd00; margin-left: 15px; }
+    #startGameBtn { margin-top: 40px; padding: 18px 60px; font-size: 1.8em; background: #00ff00; color: black; border: none; border-radius: 25px; cursor: pointer; font-weight: bold; }
+
+    /* JUMPSCARE */
+    #jumpscare {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: #000; display: none; justify-content: center; align-items: center; z-index: 999;
+    }
+    #jumpscare img { width: 100%; height: 100%; object-fit: cover; filter: brightness(1.5) contrast(2); }
+
+    /* HUD */
+    #hud, #fps { position: absolute; top: 15px; color: #0ff; background: rgba(0,0,0,0.7); padding: 10px; border-radius: 10px; font-weight: bold; z-index: 10; display: none; }
+    #hud { left: 15px; }
+    #fps { right: 15px; color: #0f0; font-family: monospace; }
+
+    /* PAUSE */
+    #pauseMenu { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; flex-direction: column; justify-content: center; align-items: center; background: rgba(0,0,0,0.9); color: white; z-index: 200; }
+    #pauseMenu h2 { font-size: 3em; margin: 0 0 30px; text-shadow: 0 0 20px #ff4500; }
+    #pauseMenu button { margin: 15px; padding: 15px 40px; font-size: 1.5em; background: #ff3366; color: white; border: none; border-radius: 15px; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+<!-- MENU -->
+<div id="mainMenu">
+  <h1>ZIZI SIMULATOR</h1>
+  <button class="btn" id="playBtn">JOUER</button>
+  <button class="btn" id="quitBtn">QUITTER</button>
+</div>
+
+<!-- PANNEAU TOUCHES -->
+<div id="controlsPanel">
+  <h2>COMMANDES</h2>
+  <div class="keyRow"><div class="key">Z</div><div class="action">Avancer</div></div>
+  <div class="keyRow"><div class="key">S</div><div class="action">Reculer</div></div>
+  <div class="keyRow"><div class="key">Q</div><div class="action">Gauche</div></div>
+  <div class="keyRow"><div class="key">D</div><div class="action">Droite</div></div>
+  <div class="keyRow"><div class="key">A / E</div><div class="action">Vol (Hélico)</div></div>
+  <div class="keyRow"><div class="key">ESPACE</div><div class="action">Mode</div></div>
+  <div class="keyRow"><div class="key">SOURIS</div><div class="action">Caméra</div></div>
+  <div class="keyRow"><div class="key">ESC</div><div class="action">Pause</div></div>
+  <button id="startGameBtn">C'EST PARTI !</button>
+</div>
+
+<!-- JUMPSCARE -->
+<div id="jumpscare">
+  <img src="https://i.imgur.com/3f2fX9k.png" alt="SCREAMER">
+</div>
+
+<!-- HUD -->
+<div id="hud">Mode: Voiture</div>
+<div id="fps">FPS: 0</div>
+
+<!-- PAUSE -->
+<div id="pauseMenu">
+  <h2>PAUSE</h2>
+  <button id="resumeBtn">REPRENDRE</button>
+  <button id="quitBtnPause">QUITTER</button>
+</div>
+
+<script type="module">
+  import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.157.0/build/three.module.js';
+
+  // === SCÈNE ===
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+
+  // === LUMIÈRE RÉALISTE ===
+  const sun = new THREE.DirectionalLight(0xfff5e6, 1.5);
+  sun.position.set(30, 80, 40);
+  sun.castShadow = true;
+  sun.shadow.mapSize.width = 2048;
+  sun.shadow.mapSize.height = 2048;
+  scene.add(sun);
+  scene.add(new THREE.AmbientLight(0x404040, 0.6));
+
+  // === ZIZI MENU (TOURNE) ===
+  const menuZizi = new THREE.Group();
+  scene.add(menuZizi);
+
+  const shaftMenu = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.45, 0.38, 3.2, 64),
+    new THREE.MeshStandardMaterial({ color: 0xffb6c1, roughness: 0.7, metalness: 0.1 })
+  );
+  shaftMenu.rotation.z = Math.PI / 2;
+  shaftMenu.castShadow = true;
+  menuZizi.add(shaftMenu);
+
+  const headMenu = new THREE.Mesh(
+    new THREE.SphereGeometry(0.65, 64, 64),
+    new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.3, metalness: 0.9 })
+  );
+  headMenu.position.x = 1.7;
+  headMenu.castShadow = true;
+  menuZizi.add(headMenu);
+
+  // === ZIZI JEU (RÉALISTE) ===
+  const gameZizi = new THREE.Group();
+  scene.add(gameZizi);
+  gameZizi.visible = false;
+
+  const shaftGame = shaftMenu.clone();
+  const headGame = headMenu.clone();
+  gameZizi.add(shaftGame, headGame);
+
+  // Couilles
+  const ballGeo = new THREE.SphereGeometry(0.35, 48, 48);
+  const ballMat = new THREE.MeshStandardMaterial({ color: 0xffb6c1, roughness: 0.8, metalness: 0.05 });
+  const ballL = new THREE.Mesh(ballGeo, ballMat); ballL.position.set(-1.6, -0.3, 0); ballL.castShadow = true;
+  const ballR = new THREE.Mesh(ballGeo, ballMat); ballR.position.set(-1.6, 0.3, 0); ballR.castShadow = true;
+  gameZizi.add(ballL, ballR);
+
+  // Roues
+  const wheels = [];
+  const wheelGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.9, 64);
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.9, roughness: 0.2 });
+  const positions = [[-0.9, -0.7, 0.5], [-0.9, -0.7, -0.5], [0.9, -0.7, 0.5], [0.9, -0.7, -0.5]];
+  positions.forEach(p => {
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(...p);
+    w.castShadow = true;
+    shaftGame.add(w);
+    wheels.push(w);
+  });
+
+  // Hélices
+  const bladesHolder = new THREE.Group();
+  bladesHolder.position.y = 0.7;
+  headGame.add(bladesHolder);
+  bladesHolder.visible = false;
+
+  const miniZizi = new THREE.Group();
+  const miniShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.2, 32), new THREE.MeshStandardMaterial({ color: 0xffb6c1, roughness: 0.7 }));
+  miniShaft.rotation.z = Math.PI / 2;
+  const miniHead = new THREE.Mesh(new THREE.SphereGeometry(0.32, 32, 32), new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.9 }));
+  miniHead.position.x = 1.1;
+  miniZizi.add(miniShaft, miniHead);
+
+  for (let i = 0; i < 4; i++) {
+    const b = miniZizi.clone();
+    b.rotation.y = i * Math.PI / 2;
+    b.position.x = 2.8 * Math.cos(i * Math.PI / 2);
+    b.position.z = 2.8 * Math.sin(i * Math.PI / 2);
+    bladesHolder.add(b);
+  }
+
+  // === DÉCOR 3D ===
+  for (let i = 0; i < 40; i++) {
+    const h = Math.random() * 20 + 8;
+    const b = new THREE.Mesh(
+      new THREE.BoxGeometry(8, h, 8),
+      new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(Math.random() * 0.1 + 0.1, 0.7, 0.5), roughness: 0.9 })
+    );
+    b.position.set((Math.random() - 0.5) * 300, h / 2, (Math.random() - 0.5) * 300 + 50);
+    b.castShadow = b.receiveShadow = true;
+    scene.add(b);
+  }
+
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(30, 600), new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 1 }));
+  road.rotation.x = -Math.PI / 2; road.position.z = 50; road.receiveShadow = true; scene.add(road);
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: 0x228B22, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -1.8; ground.receiveShadow = true; scene.add(ground);
+
+  // === VARIABLES ===
+  let mode = 'car', keys = {}, isMenu = true, isPaused = false;
+  let polar = Math.PI / 4, azimuth = 0;
+  let fps = 0, count = 0, last = performance.now();
+
+  // === DOM ===
+  const mainMenu = document.getElementById('mainMenu');
+  const controlsPanel = document.getElementById('controlsPanel');
+  const jumpscare = document.getElementById('jumpscare');
+  const hud = document.getElementById('hud');
+  const fpsEl = document.getElementById('fps');
+  const pauseMenu = document.getElementById('pauseMenu');
+
+  // === AUDIO ===
+  const jumpscareSound = new Audio('https://cdn.freesound.org/previews/610/610753_1149302-lq.mp3');
+  jumpscareSound.volume = 1.0;
+  const bgm = new Audio('https://downloads.khinsider.com/game-soundtracks/album/pokemon-red-green-blue-yellow-soundtrack/1-01.%20Opening.mp3');
+  bgm.loop = true; bgm.volume = 0.3;
+
+  // === BOUTONS ===
+  document.getElementById('playBtn').onclick = () => {
+    mainMenu.style.display = 'none';
+    controlsPanel.style.display = 'flex';
+  };
+
+  document.getElementById('quitBtn').onclick = () => {
+    jumpscare.style.display = 'flex';
+    jumpscareSound.currentTime = 0;
+    jumpscareSound.play().catch(() => {});
+    setTimeout(() => {
+      jumpscare.style.display = 'none';
+      mainMenu.style.display = 'flex';
+    }, 1800);
+  };
+
+  document.getElementById('startGameBtn').onclick = () => {
+    controlsPanel.style.display = 'none';
+    hud.style.display = 'block';
+    fpsEl.style.display = 'block';
+    isMenu = false;
+    menuZizi.visible = false;
+    gameZizi.visible = true;
+    gameZizi.position.set(0, 0, 0);
+    renderer.domElement.requestPointerLock();
+    bgm.play().catch(() => {});
+  };
+
+  document.getElementById('resumeBtn').onclick = () => {
+    pauseMenu.style.display = 'none';
+    isPaused = false;
+    renderer.domElement.requestPointerLock();
+  };
+
+  document.getElementById('quitBtnPause').onclick = () => window.close();
+
+  // === CONTROLES ===
+  renderer.domElement.onmousedown = () => { if (!isMenu && !isPaused) renderer.domElement.requestPointerLock(); };
+  document.onmousemove = e => {
+    if (document.pointerLockElement === renderer.domElement) {
+      azimuth -= e.movementX * 0.002;
+      polar += e.movementY * 0.002;
+      polar = Math.max(0.1, Math.min(Math.PI / 2 - 0.1, polar));
+    }
+  };
+
+  window.onkeydown = e => {
+    if (isMenu || isPaused) return;
+    keys[e.key.toLowerCase()] = true;
+    if (e.key === ' ') e.preventDefault();
+    if (e.key === 'Escape') {
+      document.exitPointerLock();
+      pauseMenu.style.display = 'flex';
+      isPaused = true;
+    }
+  };
+  window.onkeyup = e => keys[e.key.toLowerCase()] = false;
+
+  window.onresize = () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  };
+
+  // === FPS ===
+  const updateFPS = () => {
+    const now = performance.now();
+    count++;
+    if (now - last >= 1000) {
+      fps = Math.round(count * 1000 / (now - last));
+      fpsEl.textContent = `FPS: ${fps}`;
+      count = 0; last = now;
+    }
+  };
+
+  // === ANIMATION ===
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = clock.getDelta();
+    updateFPS();
+
+    if (isMenu) {
+      if (mainMenu.style.display !== 'none') {
+        menuZizi.rotation.y += 0.8 * dt;
+        const t = performance.now() * 0.0005;
+        camera.position.set(Math.sin(t) * 18, 10, Math.cos(t) * 18);
+        camera.lookAt(0, 0, 0);
+      }
+    } else if (!isPaused) {
+      gameZizi.rotation.y += 0.6 * dt;
+
+      if (keys['z']) gameZizi.position.z += 22 * dt;
+      if (keys['s']) gameZizi.position.z -= 22 * dt;
+      if (keys['q']) gameZizi.rotation.y += 2.5 * dt;
+      if (keys['d']) gameZizi.rotation.y -= 2.5 * dt;
+      if (keys['a']) gameZizi.position.y += 14 * dt;
+      if (keys['e']) gameZizi.position.y -= 14 * dt;
+
+      if (keys[' '] && !keys._space) {
+        mode = mode === 'car' ? 'helico' : 'car';
+        keys._space = true;
+        hud.textContent = `Mode: ${mode === 'car' ? 'Voiture' : 'Hélico'}`;
+      }
+      if (!keys[' ']) keys._space = false;
+
+      if (mode === 'car') {
+        gameZizi.position.y = Math.max(0, gameZizi.position.y - 10 * dt);
+        wheels.forEach(w => w.rotation.x += 25 * dt);
+        bladesHolder.visible = false;
+      } else {
+        bladesHolder.rotation.z += 220 * dt;
+        bladesHolder.visible = true;
+      }
+
+      const r = 28;
+      camera.position.x = gameZizi.position.x + r * Math.sin(azimuth) * Math.cos(polar);
+      camera.position.y = gameZizi.position.y + r * Math.sin(polar);
+      camera.position.z = gameZizi.position.z + r * Math.cos(azimuth) * Math.cos(polar);
+      camera.lookAt(gameZizi.position);
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+</script>
+
+</body>
+</html>
