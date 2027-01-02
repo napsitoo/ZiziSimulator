@@ -2,347 +2,813 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>ZIZI SIMULATOR 3D - RÉALISTE</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Zizi Simulator 3D — Pigalle, Police &amp; TikTok Dances</title>
+  <meta name="description" content="Choisis ton Zizi, fonce à 155 km/h sur le bitume mouillé de Pigalle poursuivi par la police et l’hélico, saute le pont-levis au ralenti et lance des danses TikTok !" />
+  <meta property="og:title" content="Zizi Simulator 3D — Pigalle, Police &amp; TikTok Dances" />
+  <meta property="og:description" content="Simulateur 3D arcade parisien : 3 Zizis jouables, Zizicoptère, danses TikTok, route mouillée miroir, poursuite police + hélico et pont-levis au ralenti." />
+  <meta property="og:image" content="https://napsitoo.github.io/ZiziSimulator/preview.png" />
+
+  <!-- PWA / Web App Mobile -->
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#1a1526" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Zizi Simulator" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <style>
-    body { margin: 0; overflow: hidden; background: #87CEEB; font-family: Arial, sans-serif; }
-    canvas { display: block; cursor: grab; }
+    :root {
+      --bg-overlay: rgba(14, 15, 24, 0.80);
+      --bg-panel: rgba(16, 17, 28, 0.94);
+      --border: rgba(255, 242, 232, 0.16);
+      --ink: #fff7ee;
+      --ink-muted: rgba(255, 242, 232, 0.78);
+      --gold: #ffcc3d;
+      --gold-dark: #191205;
+      --pink: #ff387d;
+      --danger: #ff3358;
+      --font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      --safe-l: env(safe-area-inset-left, 0px);
+      --safe-r: env(safe-area-inset-right, 0px);
+      --safe-t: env(safe-area-inset-top, 0px);
+      --safe-b: env(safe-area-inset-bottom, 0px);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #1a1526; color: var(--ink); font-family: var(--font-display);
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
     canvas:active { cursor: grabbing; }
 
-    /* MENU */
+    button {
+      font-family: var(--font-display); cursor: pointer; white-space: nowrap; border: none;
+      transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+    }
+    button:active { transform: scale(0.95); }
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+    .overlay { position: fixed; inset: 0; z-index: 200; display: none; }
+    .overlay.visible { display: flex; }
+
+    /* === SPEED LINES === */
+    #speedLines {
+      position: fixed; inset: 0; z-index: 40; pointer-events: none; opacity: 0; transition: opacity 150ms ease;
+      background: radial-gradient(circle at center, transparent 48%, rgba(255, 204, 61, 0.24) 100%),
+                  repeating-conic-gradient(from 0deg, transparent 0deg 6deg, rgba(255, 248, 238, 0.14) 6deg 7deg, transparent 7deg 18deg);
+      mask-image: radial-gradient(circle at center, transparent 42%, black 85%);
+      -webkit-mask-image: radial-gradient(circle at center, transparent 42%, black 85%);
+    }
+    #speedLines.active { opacity: 1; }
+
+    /* === PWA INSTALL GATE (MOBILE BROWSER) === */
+    #pwaInstallOverlay {
+      z-index: 420;
+      align-items: center;
+      justify-content: center;
+      padding: calc(20px + var(--safe-t)) calc(20px + var(--safe-r)) calc(20px + var(--safe-b)) calc(20px + var(--safe-l));
+      background: rgba(12, 11, 20, 0.94);
+      backdrop-filter: blur(14px);
+    }
+    .pwa-card {
+      width: 100%; max-width: 440px; max-height: calc(100vh - 36px); overflow-y: auto;
+      background: var(--bg-panel); border: 1.5px solid rgba(255, 204, 61, 0.35);
+      border-radius: var(--radius-lg); padding: 26px 22px; box-shadow: var(--shadow);
+      text-align: center;
+    }
+    .pwa-icon {
+      width: 72px; height: 72px; border-radius: 18px; margin: 0 auto 14px; display: block;
+      box-shadow: 0 10px 28px rgba(255, 56, 125, 0.35);
+    }
+    .pwa-card h2 { margin: 0 0 8px; font-size: 1.65rem; font-weight: 800; letter-spacing: -0.03em; }
+    .pwa-card p { margin: 0 0 18px; color: var(--ink-muted); font-size: 0.95rem; line-height: 1.48; }
+    .pwa-steps {
+      text-align: left; display: flex; flex-direction: column; gap: 10px;
+      margin: 0 0 20px; padding: 14px; border-radius: var(--radius-md);
+      background: rgba(255, 248, 238, 0.06); border: 1px solid var(--border);
+    }
+    .pwa-step { display: flex; align-items: center; gap: 12px; font-size: 0.9rem; line-height: 1.38; color: var(--ink); }
+    .pwa-step-num {
+      flex: 0 0 28px; height: 28px; border-radius: 50%;
+      background: var(--gold); color: var(--gold-dark);
+      font-family: var(--font-mono); font-weight: 800; font-size: 0.82rem;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .pwa-actions { display: flex; flex-direction: column; gap: 10px; }
+    .pwa-actions button { width: 100%; }
+    #nativeInstallBtn { display: none; }
+    #nativeInstallBtn.available { display: block; }
+
+    /* === ROTATE TO LANDSCAPE OVERLAY (MOBILE PORTRAIT) === */
+    #rotateOverlay {
+      z-index: 410;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      text-align: center;
+      padding: 28px;
+      background: rgba(14, 12, 24, 0.96);
+      backdrop-filter: blur(12px);
+    }
+    .rotate-phone-svg {
+      width: 84px; height: 84px; margin-bottom: 18px; color: var(--gold);
+      animation: rotateHint 2.1s ease-in-out infinite;
+    }
+    @keyframes rotateHint {
+      0%, 15% { transform: rotate(0deg); }
+      45%, 75% { transform: rotate(-90deg); }
+      100% { transform: rotate(0deg); }
+    }
+    #rotateOverlay h2 { margin: 0 0 8px; font-size: 1.7rem; font-weight: 800; }
+    #rotateOverlay p { margin: 0; color: var(--ink-muted); max-width: 32ch; font-size: 0.96rem; line-height: 1.48; }
+
+    /* === MAIN MENU === */
     #mainMenu {
-      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-      display: flex; flex-direction: column; justify-content: center; align-items: center;
-      background: rgba(0,0,0,0.8); color: white; z-index: 300; text-align: center;
+      align-items: center; justify-content: flex-start;
+      padding: clamp(20px, 5vw, 68px);
+      background: linear-gradient(90deg, rgba(14, 12, 24, 0.90) 0%, rgba(14, 12, 24, 0.48) 52%, rgba(14, 12, 24, 0.04) 100%);
+      pointer-events: none;
     }
-    #mainMenu h1 { font-size: 4.5em; margin: 0 0 30px; text-shadow: 0 0 30px gold; }
-    .btn { margin: 15px; padding: 18px 50px; font-size: 1.8em; background: #ff3366; color: white; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; }
-    .btn:hover { background: #ff0066; transform: scale(1.05); }
-
-    /* PANNEAU TOUCHES */
-    #controlsPanel {
-      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-      display: none; flex-direction: column; justify-content: center; align-items: center;
-      background: rgba(0,0,0,0.9); color: white; z-index: 250;
+    .menu-content {
+      max-width: 540px; pointer-events: auto;
+      animation: menuIn 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    #controlsPanel h2 { font-size: 2.5em; margin: 0 0 25px; text-shadow: 0 0 15px #0ff; }
-    .keyRow { display: flex; justify-content: center; align-items: center; margin: 10px 0; font-size: 1.3em; }
-    .key { background: #222; color: #0ff; padding: 8px 16px; border-radius: 8px; font-weight: bold; min-width: 50px; text-align: center; }
-    .action { color: #ffdd00; margin-left: 15px; }
-    #startGameBtn { margin-top: 40px; padding: 18px 60px; font-size: 1.8em; background: #00ff00; color: black; border: none; border-radius: 25px; cursor: pointer; font-weight: bold; }
+    @keyframes menuIn {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .menu-title {
+      font-size: clamp(3rem, 7.6vw, 5.2rem); font-weight: 800; line-height: 0.92;
+      letter-spacing: -0.045em; margin: 0 0 14px; color: var(--ink); text-wrap: balance;
+    }
+    .menu-subtitle {
+      font-size: clamp(1rem, 1.4vw, 1.08rem); line-height: 1.5;
+      color: var(--ink-muted); margin: 0 0 22px; max-width: 44ch; font-weight: 600;
+    }
+    .pwa-status-badge {
+      display: none;
+      margin-bottom: 10px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: rgba(52, 211, 153, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+      width: fit-content;
+    }
+    body.is-pwa .pwa-status-badge { display: inline-flex; }
 
-    /* JUMPSCARE */
+    /* === 3 ZIZI GARAGE SELECTOR === */
+    .preset-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+      margin-bottom: 22px;
+    }
+    .preset-card {
+      text-align: left; white-space: normal;
+      background: rgba(255, 244, 232, 0.07);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 12px 11px;
+      color: var(--ink);
+      backdrop-filter: blur(8px);
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .preset-card:hover { background: rgba(255, 244, 232, 0.14); transform: translateY(-2px); }
+    .preset-card.active {
+      border-color: var(--gold);
+      background: rgba(255, 204, 61, 0.16);
+      box-shadow: 0 0 0 1px rgba(255, 204, 61, 0.45);
+    }
+    .preset-swatch {
+      width: 24px; height: 8px; border-radius: 99px; margin-bottom: 4px;
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+    .preset-name { font-size: 0.95rem; font-weight: 800; line-height: 1.15; }
+    .preset-tag { font-family: var(--font-mono); font-size: 0.72rem; color: var(--gold); font-weight: 700; }
+
+    .menu-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn-primary {
+      background: var(--gold); color: var(--gold-dark); font-size: 1.06rem; font-weight: 800;
+      padding: 13px 28px; border-radius: var(--radius-md); min-height: 50px;
+      box-shadow: 0 10px 28px rgba(255, 204, 61, 0.34);
+    }
+    .btn-primary:hover { background: #ffd966; transform: translateY(-2px); }
+    .btn-secondary {
+      background: rgba(255, 248, 238, 0.11); color: var(--ink); font-size: 0.96rem; font-weight: 600;
+      padding: 13px 20px; border-radius: var(--radius-md); min-height: 50px;
+      border: 1px solid var(--border); backdrop-filter: blur(8px);
+    }
+    .btn-secondary:hover { background: rgba(255, 248, 238, 0.19); transform: translateY(-2px); }
+    .btn-danger {
+      background: rgba(255, 51, 88, 0.22); color: #ffa0b5; font-size: 0.96rem; font-weight: 600;
+      padding: 13px 20px; border-radius: var(--radius-md); min-height: 50px;
+      border: 1px solid rgba(255, 51, 88, 0.42);
+    }
+    .btn-danger:hover { background: rgba(255, 51, 88, 0.34); color: #fff; transform: translateY(-2px); }
+
+    .menu-meta {
+      margin-top: 20px; display: flex; flex-wrap: wrap; gap: 18px;
+      font-family: var(--font-mono); font-size: 0.84rem; color: var(--ink-muted);
+    }
+    .menu-meta span strong { color: var(--gold); }
+
+    /* === MODAL PANELS === */
+    .modal-backdrop {
+      align-items: center; justify-content: center; padding: 16px;
+      background: rgba(12, 13, 20, 0.78); backdrop-filter: blur(10px);
+    }
+    .modal-card {
+      width: 100%; max-width: 600px; max-height: calc(100vh - 32px); overflow-y: auto;
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow);
+    }
+    .modal-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+    .modal-card h2 { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; }
+    .modal-lead { margin: 0 0 18px; color: var(--ink-muted); font-size: 0.94rem; line-height: 1.48; }
+    .controls-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin-bottom: 20px; }
+    .control-item {
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+      border-radius: var(--radius-sm); background: rgba(255, 248, 238, 0.05);
+      border: 1px solid rgba(255, 248, 238, 0.08);
+    }
+    kbd {
+      font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--gold);
+      background: rgba(255, 204, 61, 0.12); border: 1px solid rgba(255, 204, 61, 0.35);
+      border-radius: 6px; padding: 4px 7px; min-width: 52px; text-align: center; white-space: nowrap;
+    }
+    .control-label { font-size: 0.86rem; color: var(--ink); font-weight: 600; }
+    .modal-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+    .pause-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .pause-actions button { width: 100%; }
+
+    /* === MES SONS TIKTOK === */
+    .audio-slots { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    .audio-slot {
+      padding: 12px 14px; border-radius: var(--radius-md);
+      background: rgba(255, 248, 238, 0.05); border: 1.5px solid rgba(255, 248, 238, 0.1);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .audio-slot.drag-over { border-color: var(--gold); border-style: dashed; background: rgba(255, 204, 61, 0.12); }
+    .audio-slot-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .audio-slot-title { font-weight: 800; font-size: 0.96rem; display: flex; align-items: center; gap: 9px; }
+    .key-tag {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 26px; height: 26px; padding: 0 6px; border-radius: 6px;
+      font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700;
+      background: rgba(255, 204, 61, 0.16); color: var(--gold);
+      border: 1px solid rgba(255, 204, 61, 0.4);
+    }
+    .audio-slot-controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .file-trigger {
+      position: relative; display: inline-flex; align-items: center; justify-content: center;
+      min-height: 40px; padding: 0 13px; border-radius: var(--radius-sm);
+      background: rgba(255, 248, 238, 0.12); border: 1px solid var(--border);
+      color: var(--ink); font-size: 0.84rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .file-trigger input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .slot-btn-sm {
+      min-height: 40px; padding: 0 12px; border-radius: var(--radius-sm);
+      background: rgba(255, 248, 238, 0.08); color: var(--ink);
+      border: 1px solid rgba(255, 248, 238, 0.14); font-size: 0.82rem; font-weight: 700;
+    }
+    .audio-slot-status { margin: 0; font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink-muted); }
+    .audio-slot-status.is-custom { color: #6ee7b7; }
+    .audio-slot-status.is-error { color: #ff8fa3; }
+    .folder-note {
+      margin: 0 0 16px; padding: 10px 12px; border-radius: var(--radius-sm);
+      background: rgba(255, 204, 61, 0.08); border: 1px solid rgba(255, 204, 61, 0.25);
+      font-size: 0.84rem; color: var(--ink-muted); line-height: 1.45;
+    }
+    .folder-note code { font-family: var(--font-mono); color: var(--gold); }
+
+    /* === HUD === */
+    #hudRoot { position: fixed; inset: 0; pointer-events: none; z-index: 50; display: none; }
+    #hudRoot.visible { display: block; }
+
+    .hud-top-left {
+      position: absolute; top: calc(12px + var(--safe-t)); left: calc(12px + var(--safe-l));
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .hud-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--bg-overlay); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 7px 12px; backdrop-filter: blur(8px);
+      font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700;
+    }
+    .mode-badge { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--pink); }
+    .mode-badge.helico { background: var(--gold); }
+    .hud-score { color: var(--gold); }
+    .hud-pins { color: #ff8fb1; }
+
+    .hud-top-right {
+      position: absolute; top: calc(12px + var(--safe-t)); right: calc(12px + var(--safe-r));
+      display: flex; align-items: center; gap: 6px; pointer-events: auto;
+    }
+    .hud-icon-btn {
+      background: var(--bg-overlay); border: 1px solid var(--border); color: var(--ink);
+      border-radius: var(--radius-md); height: 36px; padding: 0 10px;
+      font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700; backdrop-filter: blur(8px);
+      display: inline-flex; align-items: center;
+    }
+    .hud-icon-btn:hover { background: rgba(255, 248, 238, 0.15); }
+
+    .hud-bottom-left {
+      position: absolute; bottom: calc(14px + var(--safe-b)); left: calc(14px + var(--safe-l));
+      display: flex; gap: 8px; flex-wrap: wrap;
+    }
+    .telemetry {
+      background: var(--bg-overlay); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 8px 12px; backdrop-filter: blur(8px); min-width: 82px;
+    }
+    .telemetry-val { font-family: var(--font-mono); font-size: 1.3rem; font-weight: 700; line-height: 1.1; }
+    .telemetry-unit { font-family: var(--font-mono); font-size: 0.7rem; color: var(--ink-muted); margin-top: 2px; }
+
+    #danceBar {
+      position: absolute; bottom: calc(14px + var(--safe-b)); left: 50%; transform: translateX(-50%);
+      display: flex; gap: 5px; pointer-events: auto; flex-wrap: nowrap; justify-content: center;
+      background: rgba(14, 15, 24, 0.80); border: 1px solid var(--border);
+      padding: 5px; border-radius: 13px; backdrop-filter: blur(10px);
+    }
+    .dance-btn {
+      background: rgba(255, 248, 238, 0.08); color: var(--ink);
+      font-size: 0.74rem; font-weight: 700; padding: 7px 10px; border-radius: 8px;
+      display: inline-flex; align-items: center; gap: 5px;
+      border: 1px solid transparent;
+    }
+    .dance-btn.active { background: var(--pink); color: #fff; box-shadow: 0 0 18px rgba(255, 56, 125, 0.65); }
+    .dance-key {
+      font-family: var(--font-mono); font-size: 0.68rem; padding: 1px 5px;
+      border-radius: 4px; background: rgba(0,0,0,0.35); color: var(--gold);
+    }
+
+    #danceCaption {
+      position: fixed; top: calc(64px + var(--safe-t)); left: 50%; transform: translateX(-50%) scale(0.75);
+      z-index: 130; pointer-events: none; opacity: 0;
+      color: #fff8ee; font-weight: 800; font-size: clamp(2rem, 5.5vw, 4.2rem);
+      letter-spacing: -0.04em; line-height: 1; text-transform: uppercase;
+      text-align: center; max-width: 92vw;
+      text-shadow: 0 6px 32px rgba(255, 42, 122, 0.75), 0 2px 0 rgba(20, 12, 24, 0.9);
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+    }
+    #danceCaption.show { opacity: 1; transform: translateX(-50%) scale(1); }
+
+    #slowMoBadge {
+      position: fixed; top: calc(116px + var(--safe-t)); left: 50%; transform: translateX(-50%) scale(0.85);
+      z-index: 135; pointer-events: none; opacity: 0;
+      font-family: var(--font-mono); font-weight: 700; font-size: 0.86rem; letter-spacing: 0.14em;
+      background: rgba(14, 15, 24, 0.85); border: 1.5px solid var(--gold); color: var(--gold);
+      padding: 7px 18px; border-radius: 99px;
+      transition: transform 200ms ease, opacity 200ms ease;
+    }
+    #slowMoBadge.show { opacity: 1; transform: translateX(-50%) scale(1); }
+
+    .hud-bottom-right {
+      position: absolute; bottom: calc(14px + var(--safe-b)); right: calc(14px + var(--safe-r));
+      display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+    }
+    .boost-wrap {
+      width: 156px; background: var(--bg-overlay); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 8px 11px; backdrop-filter: blur(8px);
+    }
+    .boost-header { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.7rem; color: var(--ink-muted); margin-bottom: 4px; }
+    .boost-track { width: 100%; height: 7px; border-radius: 99px; background: rgba(255, 248, 238, 0.14); overflow: hidden; }
+    .boost-fill { height: 100%; width: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--pink), var(--gold), #7ef29a); transform-origin: left center; }
+
+    #toast {
+      position: fixed; top: calc(58px + var(--safe-t)); left: 50%; transform: translateX(-50%) scale(0.86) rotate(-2deg);
+      z-index: 120; background: var(--gold); color: var(--gold-dark); font-weight: 800; font-size: 0.9rem;
+      padding: 8px 18px; border-radius: 99px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      opacity: 0; pointer-events: none; transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) scale(1) rotate(0deg); }
+
+    #minimap { width: 112px; height: 112px; border-radius: 50%; border: 2px solid var(--border); background: rgba(14, 15, 24, 0.8); backdrop-filter: blur(8px); }
+
+    /* === COMMANDES VISUELLES MOBILES (PAYSAGE TACTILE MULTI-TOUCH) === */
+    #mobileControls {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      pointer-events: none;
+      display: none;
+    }
+    body.mobile-mode #hudRoot.visible #mobileControls {
+      display: block;
+    }
+
+    /* Joystick analogique gauche */
+    .touch-joystick-zone {
+      position: absolute;
+      bottom: calc(18px + var(--safe-b));
+      left: calc(18px + var(--safe-l));
+      width: 128px;
+      height: 128px;
+      border-radius: 50%;
+      background: rgba(14, 15, 24, 0.62);
+      border: 2px solid rgba(255, 242, 232, 0.28);
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .touch-joystick-knob {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ffe27a, var(--gold));
+      border: 2px solid rgba(255, 255, 255, 0.75);
+      box-shadow: 0 6px 18px rgba(255, 204, 61, 0.45);
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    /* Cluster tactile droit (Gaz, Frein, Turbo, Zizicoptère, Haut/Bas) */
+    .touch-right-cluster {
+      position: absolute;
+      bottom: calc(16px + var(--safe-b));
+      right: calc(16px + var(--safe-r));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .touch-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .touch-btn {
+      min-width: 56px;
+      height: 54px;
+      padding: 0 13px;
+      border-radius: 15px;
+      background: rgba(14, 15, 24, 0.76);
+      border: 1.5px solid rgba(255, 242, 232, 0.26);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      backdrop-filter: blur(8px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+    .touch-btn.pressed {
+      transform: scale(0.92);
+      background: rgba(255, 204, 61, 0.35);
+      border-color: var(--gold);
+    }
+    .touch-btn-gas {
+      min-width: 74px;
+      height: 64px;
+      background: rgba(52, 211, 153, 0.24);
+      border-color: rgba(52, 211, 153, 0.65);
+      font-size: 0.84rem;
+    }
+    .touch-btn-turbo {
+      min-width: 78px;
+      height: 64px;
+      background: rgba(255, 204, 61, 0.24);
+      border-color: var(--gold);
+      color: var(--gold);
+      font-size: 0.84rem;
+    }
+    .touch-btn-turbo.pressed {
+      background: var(--gold);
+      color: var(--gold-dark);
+    }
+    .touch-btn-mode {
+      background: rgba(255, 56, 125, 0.25);
+      border-color: rgba(255, 56, 125, 0.68);
+      color: #ffbcd2;
+      height: 44px;
+    }
+    .touch-btn-mini {
+      min-width: 48px;
+      height: 40px;
+      padding: 0 10px;
+      border-radius: 11px;
+      font-size: 0.72rem;
+    }
+    #touchHeliRow { display: none; }
+    #touchHeliRow.visible { display: flex; }
+
+    /* Ajustements HUD quand on est en mode mobile paysage (zéro chevauchement avec joystick & boutons!) */
+    body.mobile-mode .hud-bottom-left {
+      bottom: auto;
+      top: calc(12px + var(--safe-t));
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    body.mobile-mode .telemetry { padding: 5px 10px; min-width: 66px; }
+    body.mobile-mode .telemetry-val { font-size: 1.05rem; }
+    body.mobile-mode .hud-bottom-right {
+      bottom: auto;
+      top: calc(56px + var(--safe-t));
+      right: calc(12px + var(--safe-r));
+    }
+    body.mobile-mode #minimap,
+    body.mobile-mode #fpsPill,
+    body.mobile-mode #hudPresetPill { display: none; }
+    body.mobile-mode .boost-wrap { width: 120px; padding: 6px 8px; }
+    body.mobile-mode .hud-pill { padding: 5px 9px; font-size: 0.72rem; }
+    body.mobile-mode .hud-icon-btn { height: 34px; padding: 0 9px; font-size: 0.72rem; }
+    body.mobile-mode #danceBar {
+      bottom: calc(14px + var(--safe-b));
+      left: 50%;
+      max-width: calc(100vw - 380px);
+      padding: 4px;
+      gap: 4px;
+    }
+    body.mobile-mode .dance-btn { padding: 6px 8px; font-size: 0.7rem; }
+    body.mobile-mode .dance-key { display: none; }
+
+    /* Menu principal compact en paysage mobile (ex: 844x390) */
+    @media (max-height: 500px) and (orientation: landscape) {
+      #mainMenu { padding: 14px calc(20px + var(--safe-l)); }
+      .menu-content { max-width: 470px; }
+      .menu-title { font-size: 2.35rem; margin-bottom: 6px; }
+      .menu-subtitle { font-size: 0.85rem; margin-bottom: 12px; line-height: 1.35; }
+      .preset-grid { gap: 7px; margin-bottom: 12px; }
+      .preset-card { padding: 8px 10px; }
+      .preset-name { font-size: 0.84rem; }
+      .preset-tag { font-size: 0.65rem; }
+      .btn-primary, .btn-secondary, .btn-danger { min-height: 40px; padding: 9px 16px; font-size: 0.88rem; }
+      .menu-meta { margin-top: 10px; font-size: 0.76rem; }
+    }
+
     #jumpscare {
-      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-      background: #000; display: none; justify-content: center; align-items: center; z-index: 999;
+      position: fixed; inset: 0; background: #090306; z-index: 999; display: none;
+      align-items: center; justify-content: center; flex-direction: column;
     }
-    #jumpscare img { width: 100%; height: 100%; object-fit: cover; filter: brightness(1.5) contrast(2); }
+    #jumpscare.visible { display: flex; animation: scareShake 80ms infinite; }
+    #jumpscare svg { width: min(85vw, 520px); height: auto; filter: drop-shadow(0 0 40px rgba(255, 56, 92, 0.9)); }
+    #jumpscare p { margin: 14px 0 0; font-size: clamp(1.8rem, 6vw, 3.6rem); font-weight: 800; color: #ff4d6d; }
+    @keyframes scareShake {
+      0% { transform: translate(0, 0) scale(1.02); background: #090306; }
+      25% { transform: translate(-10px, 6px) scale(1.06); background: #2d0510; }
+      50% { transform: translate(10px, -8px) scale(1.03); background: #090306; }
+      75% { transform: translate(-6px, -6px) scale(1.08); background: #3a0814; }
+      100% { transform: translate(0, 0) scale(1.02); background: #090306; }
+    }
 
-    /* HUD */
-    #hud, #fps { position: absolute; top: 15px; color: #0ff; background: rgba(0,0,0,0.7); padding: 10px; border-radius: 10px; font-weight: bold; z-index: 10; display: none; }
-    #hud { left: 15px; }
-    #fps { right: 15px; color: #0f0; font-family: monospace; }
-
-    /* PAUSE */
-    #pauseMenu { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; flex-direction: column; justify-content: center; align-items: center; background: rgba(0,0,0,0.9); color: white; z-index: 200; }
-    #pauseMenu h2 { font-size: 3em; margin: 0 0 30px; text-shadow: 0 0 20px #ff4500; }
-    #pauseMenu button { margin: 15px; padding: 15px 40px; font-size: 1.5em; background: #ff3366; color: white; border: none; border-radius: 15px; cursor: pointer; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
   </style>
 </head>
 <body>
 
-<!-- MENU -->
-<div id="mainMenu">
-  <h1>ZIZI SIMULATOR</h1>
-  <button class="btn" id="playBtn">JOUER</button>
-  <button class="btn" id="quitBtn">QUITTER</button>
-</div>
+  <div id="speedLines" aria-hidden="true"></div>
 
-<!-- PANNEAU TOUCHES -->
-<div id="controlsPanel">
-  <h2>COMMANDES</h2>
-  <div class="keyRow"><div class="key">Z</div><div class="action">Avancer</div></div>
-  <div class="keyRow"><div class="key">S</div><div class="action">Reculer</div></div>
-  <div class="keyRow"><div class="key">Q</div><div class="action">Gauche</div></div>
-  <div class="keyRow"><div class="key">D</div><div class="action">Droite</div></div>
-  <div class="keyRow"><div class="key">A / E</div><div class="action">Vol (Hélico)</div></div>
-  <div class="keyRow"><div class="key">ESPACE</div><div class="action">Mode</div></div>
-  <div class="keyRow"><div class="key">SOURIS</div><div class="action">Caméra</div></div>
-  <div class="keyRow"><div class="key">ESC</div><div class="action">Pause</div></div>
-  <button id="startGameBtn">C'EST PARTI !</button>
-</div>
+  <!-- ÉCRAN 1 MOBILE : DEMANDE D'INSTALLATION EN APPLI WEB (PWA) -->
+  <div id="pwaInstallOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="pwaTitle">
+    <div class="pwa-card">
+      <img src="./icon-192.png" alt="Icône Zizi Simulator" class="pwa-icon" width="72" height="72" />
+      <h2 id="pwaTitle">Installer en appli web</h2>
+      <p>Ajoute <strong>Zizi Simulator</strong> sur ton écran d’accueil pour débloquer le plein écran paysage et les commandes tactiles fluides.</p>
 
-<!-- JUMPSCARE -->
-<div id="jumpscare">
-  <img src="https://i.imgur.com/3f2fX9k.png" alt="SCREAMER">
-</div>
+      <div class="pwa-steps" id="pwaManualSteps">
+        <div class="pwa-step">
+          <span class="pwa-step-num">1</span>
+          <span>Appuie sur <strong>Partager</strong> (ou le menu <strong>⋮</strong> du navigateur).</span>
+        </div>
+        <div class="pwa-step">
+          <span class="pwa-step-num">2</span>
+          <span>Choisis <strong>«&nbsp;Sur l’écran d’accueil&nbsp;»</strong> ou <strong>«&nbsp;Installer l’application&nbsp;»</strong>.</span>
+        </div>
+        <div class="pwa-step">
+          <span class="pwa-step-num">3</span>
+          <span>Ouvre l’icône <strong>Zizi Simulator</strong> puis tourne ton téléphone en paysage.</span>
+        </div>
+      </div>
 
-<!-- HUD -->
-<div id="hud">Mode: Voiture</div>
-<div id="fps">FPS: 0</div>
+      <div class="pwa-actions">
+        <button type="button" class="btn-primary" id="nativeInstallBtn">Installer l’application</button>
+        <button type="button" class="btn-secondary" id="skipPwaBtn">Continuer dans le navigateur</button>
+      </div>
+    </div>
+  </div>
 
-<!-- PAUSE -->
-<div id="pauseMenu">
-  <h2>PAUSE</h2>
-  <button id="resumeBtn">REPRENDRE</button>
-  <button id="quitBtnPause">QUITTER</button>
-</div>
+  <!-- ÉCRAN 2 MOBILE : TOURNER EN PAYSAGE -->
+  <div id="rotateOverlay" class="overlay" role="alertdialog" aria-labelledby="rotateTitle">
+    <svg class="rotate-phone-svg" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="19" y="8" width="26" height="48" rx="5" />
+      <line x1="28" y1="49" x2="36" y2="49" />
+      <path d="M52 24a18 18 0 0 0-8-11" />
+      <polyline points="49 11 43 13 45 19" />
+    </svg>
+    <h2 id="rotateTitle">Tourne ton téléphone en paysage</h2>
+    <p>Le jeu et les commandes visuelles tactiles s’activent automatiquement en mode horizontal.</p>
+  </div>
 
-<script type="module">
-  import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.157.0/build/three.module.js';
+  <!-- MENU PRINCIPAL -->
+  <div id="mainMenu" class="overlay visible" role="dialog" aria-label="Menu principal">
+    <div class="menu-content">
+      <div class="pwa-status-badge">Appli Web · Mode tactile actif</div>
+      <h1 class="menu-title">Zizi Simulator</h1>
+      <p class="menu-subtitle">Pigalle sous un soleil à 5°, route mouillée miroir, poursuite police &amp; hélico, pont-levis au ralenti et danses TikTok.</p>
 
-  // === SCÈNE ===
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  document.body.appendChild(renderer.domElement);
+      <div class="preset-grid" role="group" aria-label="Choisir ton Zizi">
+        <button type="button" class="preset-card" data-preset="mini">
+          <span class="preset-swatch" style="background:#ffd23f"></span>
+          <span class="preset-name">Le Mini-Turbo</span>
+          <span class="preset-tag">Petit &amp; Surpuissant</span>
+        </button>
+        <button type="button" class="preset-card active" data-preset="classic">
+          <span class="preset-swatch" style="background:#fff0f3"></span>
+          <span class="preset-name">Le Classique</span>
+          <span class="preset-tag">Moyen &amp; Équilibré</span>
+        </button>
+        <button type="button" class="preset-card" data-preset="titan">
+          <span class="preset-swatch" style="background:#1c1e29"></span>
+          <span class="preset-name">Le Titan</span>
+          <span class="preset-tag">Grand &amp; Coupleux</span>
+        </button>
+      </div>
 
-  // === LUMIÈRE RÉALISTE ===
-  const sun = new THREE.DirectionalLight(0xfff5e6, 1.5);
-  sun.position.set(30, 80, 40);
-  sun.castShadow = true;
-  sun.shadow.mapSize.width = 2048;
-  sun.shadow.mapSize.height = 2048;
-  scene.add(sun);
-  scene.add(new THREE.AmbientLight(0x404040, 0.6));
+      <div class="menu-actions">
+        <button type="button" class="btn-primary" id="playBtn">Jouer</button>
+        <button type="button" class="btn-secondary" id="audioOpenBtn">Mes sons</button>
+        <button type="button" class="btn-secondary" id="controlsOpenBtn">Commandes</button>
+        <button type="button" class="btn-danger" id="quitBtn">Quitter</button>
+      </div>
+      <div class="menu-meta">
+        <span>Record&nbsp;: <strong id="bestScoreMenu">0</strong></span>
+        <span>Pièces&nbsp;: <strong id="totalCoinsMenu">26</strong></span>
+        <span>Quilles&nbsp;: <strong id="totalPinsMenu">18</strong></span>
+      </div>
+    </div>
+  </div>
 
-  // === ZIZI MENU (TOURNE) ===
-  const menuZizi = new THREE.Group();
-  scene.add(menuZizi);
+  <!-- MES SONS TIKTOK (GLISSER-DÉPOSER) -->
+  <div id="audioPanel" class="overlay modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="audioTitle">
+    <div class="modal-card">
+      <div class="modal-top">
+        <h2 id="audioTitle">Mes sons TikTok</h2>
+        <button type="button" class="btn-secondary" id="audioCloseBtn" style="min-height:40px;padding:8px 14px;">Fermer</button>
+      </div>
+      <p class="modal-lead">Glisse tes fichiers audio (.mp3, .wav, .m4a, .ogg) directement sur la danse voulue. Ils restent sauvegardés automatiquement dans ton navigateur.</p>
+      <div id="audioSlots" class="audio-slots"></div>
+      <p class="folder-note">Tu peux aussi copier tes MP3 dans <code>audio/</code> et les déclarer dans <code>audio/manifest.json</code>.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" id="audioDoneBtn">C’est bon</button>
+      </div>
+    </div>
+  </div>
 
-  const shaftMenu = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.45, 0.38, 3.2, 64),
-    new THREE.MeshStandardMaterial({ color: 0xffb6c1, roughness: 0.7, metalness: 0.1 })
-  );
-  shaftMenu.rotation.z = Math.PI / 2;
-  shaftMenu.castShadow = true;
-  menuZizi.add(shaftMenu);
+  <!-- PANNEAU COMMANDES -->
+  <div id="controlsPanel" class="overlay modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="controlsTitle">
+    <div class="modal-card">
+      <h2 id="controlsTitle">Commandes</h2>
+      <p class="modal-lead">Clavier AZERTY/QWERTY sur ordinateur, ou joystick + boutons visuels en paysage sur mobile.</p>
+      <div class="controls-grid">
+        <div class="control-item"><kbd>Z / S</kbd><span class="control-label">Avancer / Reculer (95 km/h)</span></div>
+        <div class="control-item"><kbd>Q / D</kbd><span class="control-label">Tourner gauche / droite</span></div>
+        <div class="control-item"><kbd>Shift</kbd><span class="control-label">Turbo 155 km/h</span></div>
+        <div class="control-item"><kbd>Espace</kbd><span class="control-label">Voiture / Zizicoptère</span></div>
+        <div class="control-item"><kbd>A / E</kbd><span class="control-label">Monter / Descendre</span></div>
+        <div class="control-item"><kbd>1 – 3</kbd><span class="control-label">Danses TikTok (avec sons)</span></div>
+        <div class="control-item"><kbd>C / P</kbd><span class="control-label">Changer Zizi / Pont-levis</span></div>
+        <div class="control-item"><kbd>H / R</kbd><span class="control-label">Klaxon / Place Blanche</span></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="controlsBackBtn">Retour</button>
+        <button type="button" class="btn-primary" id="startGameBtn">C’est parti</button>
+      </div>
+    </div>
+  </div>
 
-  const headMenu = new THREE.Mesh(
-    new THREE.SphereGeometry(0.65, 64, 64),
-    new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.3, metalness: 0.9 })
-  );
-  headMenu.position.x = 1.7;
-  headMenu.castShadow = true;
-  menuZizi.add(headMenu);
+  <!-- PAUSE -->
+  <div id="pauseMenu" class="overlay modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+    <div class="modal-card">
+      <h2 id="pauseTitle">Pause</h2>
+      <p class="modal-lead">La police tourne toujours autour de Pigalle. Reprends la course ou règle tes sons de danse.</p>
+      <div class="pause-actions">
+        <button type="button" class="btn-primary" id="resumeBtn">Reprendre</button>
+        <button type="button" class="btn-secondary" id="pauseAudioBtn">Mes sons TikTok</button>
+        <button type="button" class="btn-secondary" id="resetRunBtn">Recommencer</button>
+        <button type="button" class="btn-secondary" id="quitBtnPause">Menu principal</button>
+      </div>
+    </div>
+  </div>
 
-  // === ZIZI JEU (RÉALISTE) ===
-  const gameZizi = new THREE.Group();
-  scene.add(gameZizi);
-  gameZizi.visible = false;
+  <!-- HUD + COMMANDES VISUELLES MOBILES -->
+  <div id="hudRoot">
+    <div class="hud-top-left">
+      <div class="hud-pill">
+        <span class="mode-badge" id="modeBadge"></span>
+        <span id="hudMode">Voiture</span>
+      </div>
+      <div class="hud-pill hud-score"><span id="hudScore">0 / 26 pièces</span></div>
+      <div class="hud-pill hud-pins"><span id="hudPins">0 / 18 quilles</span></div>
+    </div>
 
-  const shaftGame = shaftMenu.clone();
-  const headGame = headMenu.clone();
-  gameZizi.add(shaftGame, headGame);
+    <div class="hud-top-right">
+      <button type="button" class="hud-icon-btn" id="hudPresetPill" title="Changer de Zizi (C)">Le Classique</button>
+      <button type="button" class="hud-icon-btn" id="hudAudioBtn" title="Glisser tes sons TikTok">Mes sons</button>
+      <button type="button" class="hud-icon-btn" id="musicBtn" aria-label="Activer ou couper la musique">Musique ON</button>
+      <button type="button" class="hud-icon-btn" id="muteBtn" aria-label="Activer ou couper tout le son">Son ON</button>
+      <div class="hud-pill" id="fpsPill">60 FPS</div>
+      <button type="button" class="hud-icon-btn" id="pauseBtn" aria-label="Mettre en pause">Pause</button>
+    </div>
 
-  // Couilles
-  const ballGeo = new THREE.SphereGeometry(0.35, 48, 48);
-  const ballMat = new THREE.MeshStandardMaterial({ color: 0xffb6c1, roughness: 0.8, metalness: 0.05 });
-  const ballL = new THREE.Mesh(ballGeo, ballMat); ballL.position.set(-1.6, -0.3, 0); ballL.castShadow = true;
-  const ballR = new THREE.Mesh(ballGeo, ballMat); ballR.position.set(-1.6, 0.3, 0); ballR.castShadow = true;
-  gameZizi.add(ballL, ballR);
+    <div class="hud-bottom-left">
+      <div class="telemetry">
+        <div class="telemetry-val" id="speedVal">0</div>
+        <div class="telemetry-unit">km/h</div>
+      </div>
+      <div class="telemetry">
+        <div class="telemetry-val" id="altVal">0</div>
+        <div class="telemetry-unit">m alt.</div>
+      </div>
+    </div>
 
-  // Roues
-  const wheels = [];
-  const wheelGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.9, 64);
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.9, roughness: 0.2 });
-  const positions = [[-0.9, -0.7, 0.5], [-0.9, -0.7, -0.5], [0.9, -0.7, 0.5], [0.9, -0.7, -0.5]];
-  positions.forEach(p => {
-    const w = new THREE.Mesh(wheelGeo, wheelMat);
-    w.rotation.z = Math.PI / 2;
-    w.position.set(...p);
-    w.castShadow = true;
-    shaftGame.add(w);
-    wheels.push(w);
-  });
+    <div id="danceBar" aria-label="Danses TikTok"></div>
 
-  // Hélices
-  const bladesHolder = new THREE.Group();
-  bladesHolder.position.y = 0.7;
-  headGame.add(bladesHolder);
-  bladesHolder.visible = false;
+    <div class="hud-bottom-right">
+      <canvas id="minimap" width="112" height="112" aria-label="Mini-carte"></canvas>
+      <div class="boost-wrap">
+        <div class="boost-header">
+          <span>TURBO</span>
+          <span id="boostPct">100&nbsp;%</span>
+        </div>
+        <div class="boost-track"><div class="boost-fill" id="boostFill"></div></div>
+      </div>
+    </div>
 
-  const miniZizi = new THREE.Group();
-  const miniShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.2, 32), new THREE.MeshStandardMaterial({ color: 0xffb6c1, roughness: 0.7 }));
-  miniShaft.rotation.z = Math.PI / 2;
-  const miniHead = new THREE.Mesh(new THREE.SphereGeometry(0.32, 32, 32), new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.9 }));
-  miniHead.position.x = 1.1;
-  miniZizi.add(miniShaft, miniHead);
+    <!-- COMMANDES TACTILES VISUELLES (ACTIVES SUR MOBILE PAYSAGE) -->
+    <div id="mobileControls" aria-label="Commandes tactiles">
+      <div class="touch-joystick-zone" id="touchJoystick" aria-label="Joystick de direction">
+        <div class="touch-joystick-knob" id="touchJoystickKnob"></div>
+      </div>
 
-  for (let i = 0; i < 4; i++) {
-    const b = miniZizi.clone();
-    b.rotation.y = i * Math.PI / 2;
-    b.position.x = 2.8 * Math.cos(i * Math.PI / 2);
-    b.position.z = 2.8 * Math.sin(i * Math.PI / 2);
-    bladesHolder.add(b);
-  }
+      <div class="touch-right-cluster">
+        <div class="touch-row">
+          <button type="button" class="touch-btn touch-btn-mini" id="touchBridgeBtn">PONT</button>
+          <button type="button" class="touch-btn touch-btn-mini" id="touchHornBtn">BIP</button>
+          <button type="button" class="touch-btn touch-btn-mode" id="touchModeBtn">HÉLICO</button>
+        </div>
+        <div class="touch-row" id="touchHeliRow">
+          <button type="button" class="touch-btn" id="touchUpBtn">MONTER</button>
+          <button type="button" class="touch-btn" id="touchDownBtn">DESC.</button>
+        </div>
+        <div class="touch-row">
+          <button type="button" class="touch-btn" id="touchBrakeBtn">RECUL</button>
+          <button type="button" class="touch-btn touch-btn-gas" id="touchGasBtn">GAZ</button>
+          <button type="button" class="touch-btn touch-btn-turbo" id="touchTurboBtn">TURBO</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
-  // === DÉCOR 3D ===
-  for (let i = 0; i < 40; i++) {
-    const h = Math.random() * 20 + 8;
-    const b = new THREE.Mesh(
-      new THREE.BoxGeometry(8, h, 8),
-      new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(Math.random() * 0.1 + 0.1, 0.7, 0.5), roughness: 0.9 })
-    );
-    b.position.set((Math.random() - 0.5) * 300, h / 2, (Math.random() - 0.5) * 300 + 50);
-    b.castShadow = b.receiveShadow = true;
-    scene.add(b);
-  }
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="slowMoBadge" aria-live="polite">RALENTI · SAUT DU PONT-LEVIS</div>
+  <div id="danceCaption" aria-live="polite"></div>
 
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(30, 600), new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 1 }));
-  road.rotation.x = -Math.PI / 2; road.position.z = 50; road.receiveShadow = true; scene.add(road);
+  <div id="jumpscare" aria-hidden="true">
+    <svg viewBox="0 0 400 320" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="200" cy="160" r="138" fill="#1b070c" stroke="#ff4d6d" stroke-width="8"/>
+      <ellipse cx="140" cy="126" rx="34" ry="44" fill="#fff"/>
+      <ellipse cx="260" cy="126" rx="34" ry="44" fill="#fff"/>
+      <circle cx="140" cy="126" r="12" fill="#000"/>
+      <circle cx="260" cy="126" r="12" fill="#000"/>
+      <circle cx="145" cy="120" r="4" fill="#ff4d6d"/>
+      <circle cx="265" cy="120" r="4" fill="#ff4d6d"/>
+      <path d="M98 76 L176 98" stroke="#ff4d6d" stroke-width="12" stroke-linecap="round"/>
+      <path d="M302 76 L224 98" stroke="#ff4d6d" stroke-width="12" stroke-linecap="round"/>
+      <ellipse cx="200" cy="232" rx="68" ry="52" fill="#000" stroke="#ff4d6d" stroke-width="7"/>
+      <path d="M148 205 L164 232 L180 205 L200 232 L220 205 L236 232 L252 205" fill="#fff"/>
+    </svg>
+    <p>ON NE QUITTE PAS PIGALLE !</p>
+  </div>
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: 0x228B22, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -1.8; ground.receiveShadow = true; scene.add(ground);
-
-  // === VARIABLES ===
-  let mode = 'car', keys = {}, isMenu = true, isPaused = false;
-  let polar = Math.PI / 4, azimuth = 0;
-  let fps = 0, count = 0, last = performance.now();
-
-  // === DOM ===
-  const mainMenu = document.getElementById('mainMenu');
-  const controlsPanel = document.getElementById('controlsPanel');
-  const jumpscare = document.getElementById('jumpscare');
-  const hud = document.getElementById('hud');
-  const fpsEl = document.getElementById('fps');
-  const pauseMenu = document.getElementById('pauseMenu');
-
-  // === AUDIO ===
-  const jumpscareSound = new Audio('https://cdn.freesound.org/previews/610/610753_1149302-lq.mp3');
-  jumpscareSound.volume = 1.0;
-  const bgm = new Audio('https://downloads.khinsider.com/game-soundtracks/album/pokemon-red-green-blue-yellow-soundtrack/1-01.%20Opening.mp3');
-  bgm.loop = true; bgm.volume = 0.3;
-
-  // === BOUTONS ===
-  document.getElementById('playBtn').onclick = () => {
-    mainMenu.style.display = 'none';
-    controlsPanel.style.display = 'flex';
-  };
-
-  document.getElementById('quitBtn').onclick = () => {
-    jumpscare.style.display = 'flex';
-    jumpscareSound.currentTime = 0;
-    jumpscareSound.play().catch(() => {});
-    setTimeout(() => {
-      jumpscare.style.display = 'none';
-      mainMenu.style.display = 'flex';
-    }, 1800);
-  };
-
-  document.getElementById('startGameBtn').onclick = () => {
-    controlsPanel.style.display = 'none';
-    hud.style.display = 'block';
-    fpsEl.style.display = 'block';
-    isMenu = false;
-    menuZizi.visible = false;
-    gameZizi.visible = true;
-    gameZizi.position.set(0, 0, 0);
-    renderer.domElement.requestPointerLock();
-    bgm.play().catch(() => {});
-  };
-
-  document.getElementById('resumeBtn').onclick = () => {
-    pauseMenu.style.display = 'none';
-    isPaused = false;
-    renderer.domElement.requestPointerLock();
-  };
-
-  document.getElementById('quitBtnPause').onclick = () => window.close();
-
-  // === CONTROLES ===
-  renderer.domElement.onmousedown = () => { if (!isMenu && !isPaused) renderer.domElement.requestPointerLock(); };
-  document.onmousemove = e => {
-    if (document.pointerLockElement === renderer.domElement) {
-      azimuth -= e.movementX * 0.002;
-      polar += e.movementY * 0.002;
-      polar = Math.max(0.1, Math.min(Math.PI / 2 - 0.1, polar));
-    }
-  };
-
-  window.onkeydown = e => {
-    if (isMenu || isPaused) return;
-    keys[e.key.toLowerCase()] = true;
-    if (e.key === ' ') e.preventDefault();
-    if (e.key === 'Escape') {
-      document.exitPointerLock();
-      pauseMenu.style.display = 'flex';
-      isPaused = true;
-    }
-  };
-  window.onkeyup = e => keys[e.key.toLowerCase()] = false;
-
-  window.onresize = () => {
-    camera.aspect = innerWidth / innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight);
-  };
-
-  // === FPS ===
-  const updateFPS = () => {
-    const now = performance.now();
-    count++;
-    if (now - last >= 1000) {
-      fps = Math.round(count * 1000 / (now - last));
-      fpsEl.textContent = `FPS: ${fps}`;
-      count = 0; last = now;
-    }
-  };
-
-  // === ANIMATION ===
-  const clock = new THREE.Clock();
-  function animate() {
-    requestAnimationFrame(animate);
-    const dt = clock.getDelta();
-    updateFPS();
-
-    if (isMenu) {
-      if (mainMenu.style.display !== 'none') {
-        menuZizi.rotation.y += 0.8 * dt;
-        const t = performance.now() * 0.0005;
-        camera.position.set(Math.sin(t) * 18, 10, Math.cos(t) * 18);
-        camera.lookAt(0, 0, 0);
-      }
-    } else if (!isPaused) {
-      gameZizi.rotation.y += 0.6 * dt;
-
-      if (keys['z']) gameZizi.position.z += 22 * dt;
-      if (keys['s']) gameZizi.position.z -= 22 * dt;
-      if (keys['q']) gameZizi.rotation.y += 2.5 * dt;
-      if (keys['d']) gameZizi.rotation.y -= 2.5 * dt;
-      if (keys['a']) gameZizi.position.y += 14 * dt;
-      if (keys['e']) gameZizi.position.y -= 14 * dt;
-
-      if (keys[' '] && !keys._space) {
-        mode = mode === 'car' ? 'helico' : 'car';
-        keys._space = true;
-        hud.textContent = `Mode: ${mode === 'car' ? 'Voiture' : 'Hélico'}`;
-      }
-      if (!keys[' ']) keys._space = false;
-
-      if (mode === 'car') {
-        gameZizi.position.y = Math.max(0, gameZizi.position.y - 10 * dt);
-        wheels.forEach(w => w.rotation.x += 25 * dt);
-        bladesHolder.visible = false;
-      } else {
-        bladesHolder.rotation.z += 220 * dt;
-        bladesHolder.visible = true;
-      }
-
-      const r = 28;
-      camera.position.x = gameZizi.position.x + r * Math.sin(azimuth) * Math.cos(polar);
-      camera.position.y = gameZizi.position.y + r * Math.sin(polar);
-      camera.position.z = gameZizi.position.z + r * Math.cos(azimuth) * Math.cos(polar);
-      camera.lookAt(gameZizi.position);
-    }
-
-    renderer.render(scene, camera);
-  }
-  animate();
-</script>
-
+  <script type="module" src="./js/main.js"></script>
 </body>
 </html>
